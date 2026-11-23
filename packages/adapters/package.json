@@ -1,0 +1,14 @@
+{
+  "name": "@trs3/adapters",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./*": "./src/*"
+  },
+  "dependencies": {
+    "@trs3/core": "*",
+    "yauzl": "3.4.0"
+  }
+}

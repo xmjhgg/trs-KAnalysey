@@ -1,0 +1,6 @@
+node_modules/
+runtime/database/*.sqlite
+runtime/database/*.sqlite-*
+runtime/seed/
+*.log
+.DS_Store

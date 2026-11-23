@@ -1,0 +1,14 @@
+{
+  "name": "@trs3/application",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./*": "./src/*"
+  },
+  "dependencies": {
+    "@trs3/core": "*",
+    "@trs3/adapters": "*"
+  }
+}

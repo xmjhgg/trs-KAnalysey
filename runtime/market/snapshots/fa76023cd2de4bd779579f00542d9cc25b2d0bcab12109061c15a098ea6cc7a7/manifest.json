@@ -1,0 +1,17 @@
+{
+  "id": "fa76023cd2de4bd779579f00542d9cc25b2d0bcab12109061c15a098ea6cc7a7",
+  "symbol": "BTCUSDM",
+  "provider": "uploaded",
+  "intervalMs": 3600000,
+  "dataSha256": "6e844224ed19d9d2f40b464ba4e9cc65f9dfcc39ca29e55e8278ee6906f91e05",
+  "sourceFile": "h1.csv",
+  "quality": {
+    "rows": 250,
+    "gaps": 0,
+    "start": 1794506400000,
+    "endExclusive": 1795406400000
+  },
+  "createdAt": "2026-11-23T04:57:07.587Z",
+  "sourceMetadata": null,
+  "csvPath": "market/snapshots/fa76023cd2de4bd779579f00542d9cc25b2d0bcab12109061c15a098ea6cc7a7/candles.csv"
+}

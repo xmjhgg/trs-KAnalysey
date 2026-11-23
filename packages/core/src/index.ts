@@ -1,0 +1,18 @@
+export { withIndicators } from './indicators/base.ts';
+export { withTrendIndicators, DEFAULT_EMA_STOCH } from './indicators/trend.ts';
+export { withCciIndicators, DEFAULT_CCI_VWAP } from './indicators/cci.ts';
+export type { Candle, IndicatorRow } from './market/types.ts';
+export { M5, H1 } from './market/types.ts';
+export { timestamp, validateCandles } from './market/validation.ts';
+export type { Signal, Direction, Outcome, ExitReason } from './trading/types.ts';
+export { summarizeTrades } from './backtest/metrics.ts';
+export { closedEquity } from './backtest/equity.ts';
+export { computeHtfContext } from './trend/htf.ts';
+export { computeTrendJudgment } from './trend/judgment.ts';
+export * from './trend/types.ts';
+export { validateStrategySpec } from './strategy-spec/validate.ts';
+export { composeStrategySpec } from './strategy-spec/compose.ts';
+export * from './strategy-spec/types.ts';
+export { simulateStrategy, runStrategySpec } from './strategy-engine/simulate.ts';
+export { computeResonance } from './resonance/analyze.ts';
+export type { ResonanceResult, ResonancePoint, Commonality } from './resonance/analyze.ts';

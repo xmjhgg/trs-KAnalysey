@@ -1,0 +1,11 @@
+{
+  "name": "@trs3/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@trs3/core": "*",
+    "@trs3/application": "*",
+    "@trs3/adapters": "*"
+  }
+}

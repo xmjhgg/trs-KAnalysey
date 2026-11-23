@@ -1,0 +1,14 @@
+[core]
+	bare = true
+	repositoryformatversion = 0
+	filemode = false
+	symlinks = false
+	ignorecase = true
+[remote "origin"]
+	url = https://github.com/xmjhgg/trs-KAnalysey.git
+	fetch = +refs/heads/*:refs/remotes/origin/*
+[remote "trs-KAnalysey"]
+	url = https://github.com/xmjhgg/trs-KAnalysey.git
+	fetch = +refs/heads/*:refs/remotes/trs-KAnalysey/*
+	tagopt = --no-tags
+	pushurl = https://github.com/xmjhgg/trs-KAnalysey.git

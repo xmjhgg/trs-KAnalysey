@@ -1,0 +1,21 @@
+{
+  "name": "trs-third",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.17.0"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "node tools/dev.mjs",
+    "start": "node tools/start.mjs",
+    "server": "node --experimental-strip-types apps/server/src/main.mjs",
+    "test": "node --experimental-strip-types --test tests/core.test.mjs",
+    "sample": "node tools/sample-data.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.backend.json"
+  }
+}

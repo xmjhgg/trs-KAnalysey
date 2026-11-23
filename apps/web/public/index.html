@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>行情趋势分析系统 · trs-third</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">trs-third · 趋势分析</div>
+      <label>品种 <select id="symbolSel" disabled><option>BTCUSDm</option></select></label>
+      <label>M5 数据集 <select id="m5Select"></select></label>
+      <label>H1 背景 <select id="h1Select"><option value="">（无）</option></select></label>
+      <button id="loadBtn">加载</button>
+      <span class="sep"></span>
+      <label>开始 <input id="dlStart" type="datetime-local" /></label>
+      <label>结束 <input id="dlEnd" type="datetime-local" /></label>
+      <label>周期 <select id="dlInterval"><option value="300000">M5</option><option value="3600000">H1</option></select></label>
+      <button id="downloadBtn">下载 Exness BTCUSDm</button>
+      <label class="file">导入 CSV <input id="csvFile" type="file" accept=".csv" /></label>
+      <span id="status" class="status"></span>
+    </header>
+
+    <main class="workspace">
+      <section class="chart-area">
+        <canvas id="mainChart"></canvas>
+        <div id="chartHint" class="chart-hint">加载行情后，点击某根 K 线设置 T0（判断时点）；按住拖动可左右平移</div>
+        <div class="chart-nav">
+          <button id="chartPrev" title="向前（←）">◀</button>
+          <button id="chartNext" title="向后（→）">▶</button>
+          <button id="chartLatest" title="跳到最新">最新</button>
+        </div>
+      </section>
+      <aside class="indicator-col" id="indicatorCol"></aside>
+    </main>
+
+    <section class="bottom">
+      <nav class="tabs">
+        <button class="tab active" data-tab="judgment">我的技术指标判断</button>
+        <button class="tab" data-tab="resonance">共振分析</button>
+        <button class="tab" data-tab="ai">AI 分析</button>
+        <button class="tab" data-tab="strategy">策略设计</button>
+        <button class="tab" data-tab="backtest">回测结果</button>
+        <button class="tab" data-tab="rounds">轮次对比</button>
+      </nav>
+
+      <div class="tab-content">
+        <div id="tab-judgment" class="tab-panel">
+          <div class="grid2">
+            <div>
+              <h3>T0 规则判断（引擎）</h3>
+              <div id="judgmentMeta" class="muted">未设置 T0</div>
+              <div id="judgmentChecks" class="checks"></div>
+              <div id="judgmentLevels" class="levels"></div>
+            </div>
+            <div>
+              <h3>我的判断</h3>
+              <div id="userChecks" class="checks"></div>
+              <label>偏向 <select id="userBias"><option value="bullish">bullish</option><option value="bearish">bearish</option><option value="neutral">neutral</option></select></label>
+              <label class="block">备注 <textarea id="userNote" rows="3" placeholder="记录关键价位、结构与理由"></textarea></label>
+              <button id="saveUserBtn">采用为“我的判断”</button>
+              <div id="saveUserMsg" class="muted"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-resonance" class="tab-panel hidden">
+          <div class="row">
+            <button id="resMarkToggle">开始选点：关</button>
+            <label>前 <input id="resBefore" type="number" value="30" min="5" max="200" style="width:64px" /></label>
+            <label>后 <input id="resAfter" type="number" value="30" min="5" max="200" style="width:64px" /></label>
+            <button id="resClearBtn">清空选点</button>
+            <button id="runResonanceBtn" disabled>运行共振分析</button>
+            <button id="resPromptBtn" disabled>生成共振提示词</button>
+            <span id="resMsg" class="muted"></span>
+          </div>
+          <div class="checks" id="resPoints"><span class="muted">尚未选点</span></div>
+          <div class="grid2">
+            <div>
+              <h3>跨点位共性（值 · 支持数/总数 · 比例）</h3>
+              <div id="resCommon" class="levels">尚未分析</div>
+            </div>
+            <div>
+              <h3>共识</h3>
+              <div id="resConsensus" class="muted">—</div>
+            </div>
+          </div>
+          <div class="grid2">
+            <div><h3>价格轨迹叠加（各点位 T0 归一化，%）</h3><canvas id="resPriceChart" class="mini-canvas"></canvas></div>
+            <div><h3>RSI 轨迹叠加</h3><canvas id="resRsiChart" class="mini-canvas"></canvas></div>
+          </div>
+          <div class="muted" style="margin-top:6px">用法：在「共振分析」点“开始选点”后，到主图点击多根 K 线（≥2），再点“运行共振分析”，查看共性排序与轨迹叠加；点“生成共振提示词”进入 AI 分析页导出/导入。</div>
+        </div>
+
+        <div id="tab-ai" class="tab-panel hidden">
+          <div class="row">
+            <button id="buildPromptBtn" disabled>生成提示词任务包</button>
+            <button id="traecliBtn" disabled>本地 traecli 运行</button>
+            <a id="downloadPromptLink" class="btn disabled" href="#" onclick="return false">下载任务包(.md)</a>
+            <span id="aiPromptMsg" class="muted"></span>
+          </div>
+          <div class="grid2">
+            <div>
+              <h3>提示词（可复制给任意 AI）</h3>
+              <textarea id="promptText" rows="14" readonly></textarea>
+            </div>
+            <div>
+              <h3>导入 AI 结果（JSON）</h3>
+              <textarea id="aiImportText" rows="10" placeholder='粘贴 AI 输出的 JSON，例如 {"bias":"bullish","confidence":0.6,...}'></textarea>
+              <button id="importAiBtn" disabled>导入并校验</button>
+              <div id="aiConclusion" class="conclusion"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-strategy" class="tab-panel hidden">
+          <div class="row">
+            <label>止损 ATR <input id="optStopAtr" type="number" value="2" step="0.5" min="0.5" style="width:70px" /></label>
+            <label>盈亏比 <input id="optRR" type="number" value="2" step="0.5" min="0.5" style="width:70px" /></label>
+            <label>数量 <input id="optQty" type="number" value="0.1" step="0.1" min="0.01" style="width:80px" /></label>
+            <button id="composeBtn" disabled>生成策略草案</button>
+            <button id="runBacktestBtn" disabled>运行回测</button>
+            <span id="strategyMsg" class="muted"></span>
+          </div>
+          <pre id="strategySpec" class="code">尚无策略草案</pre>
+        </div>
+
+        <div id="tab-backtest" class="tab-panel hidden">
+          <div id="backtestSummary" class="muted">尚无回测结果</div>
+          <div class="grid2">
+            <div><h3>累计净收益曲线</h3><canvas id="equityChart" class="mini-canvas"></canvas></div>
+            <div><h3>逐笔交易（前 200）</h3><div id="tradesTable" class="trades"></div></div>
+          </div>
+        </div>
+
+        <div id="tab-rounds" class="tab-panel hidden">
+          <div class="row">
+            <button id="saveRoundBtn" disabled>保存本轮</button>
+            <span id="roundMsg" class="muted"></span>
+          </div>
+          <div class="row">
+            <label>轮次 A <select id="roundA"></select></label>
+            <label>轮次 B <select id="roundB"></select></label>
+            <button id="compareBtn">对比</button>
+          </div>
+          <pre id="compareOut" class="code">选择两个轮次进行对比</pre>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
