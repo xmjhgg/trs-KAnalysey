@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
+import fs from 'node:fs';
 import { createWriteStream } from 'node:fs';
+import { spawn } from 'node:child_process';
 import { mkdtemp, unlink, rmdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -125,19 +127,40 @@ async function readTicks(filePath, archive, symbol, onTick) {
   }
 }
 
+// 该站点对 undici 的大文件流式读取会卡死；Windows 下改用 curl.exe 下载。
+async function downloadZip(url, filePath, fetcher, timeout = 1200000) {
+  if (process.platform === 'win32') {
+    await new Promise((resolve, reject) => {
+      const p = spawn('curl.exe', ['-sS', '-L', '--retry', '6', '--retry-delay', '2', '--retry-all-errors', '--max-time', String(Math.round(timeout / 1000)), '-o', filePath, url], { windowsHide: true });
+      let err = '';
+      p.stderr.on('data', d => { err += d; });
+      p.on('error', e => reject(new Error('curl 启动失败：' + e.message)));
+      p.on('close', code => code === 0 ? resolve() : reject(new Error('curl 退出码 ' + code + '：' + err.slice(0, 300))));
+    });
+    return;
+  }
+  const response = await request(url, fetcher, timeout);
+  if (!response) throw new Error('下载为空');
+  if (!response.body) throw new Error('下载内容为空');
+  const hash = createHash('sha256');
+  const measure = new Transform({ transform(chunk, _, callback) { hash.update(chunk); callback(null, chunk); } });
+  await pipeline(response.body, measure, createWriteStream(filePath));
+}
+
 async function readPartition(archive, symbol, fetcher, onTick) {
   if (!archive.listed) return null;
-  const response = await request(archive.url, fetcher, 300000);
-  if (!response) return null;
-  if (!response.body) throw new Error(`Exness 行情 ZIP 内容为空 (${archive.url})`);
   const folder = await mkdtemp(join(tmpdir(), 'trs-exness-'));
   const filePath = join(folder, archive.name);
   try {
-    const hash = createHash('sha256');
-    let bytes = 0;
-    const measure = new Transform({ transform(chunk, _, callback) { hash.update(chunk); bytes += chunk.length; callback(null, chunk); } });
-    await pipeline(response.body, measure, createWriteStream(filePath));
-    return { ...await readTicks(filePath, archive, symbol, onTick), bytes, sha256: hash.digest('hex') };
+    let lastErr;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try { await downloadZip(archive.url, filePath, fetcher, 1200000); lastErr = null; break; }
+      catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 2000 * attempt)); }
+    }
+    if (lastErr) throw lastErr;
+    const buf = fs.readFileSync(filePath);
+    const sha = createHash('sha256').update(buf).digest('hex');
+    return { ...await readTicks(filePath, archive, symbol, onTick), bytes: buf.length, sha256: sha };
   } catch (error) {
     throw new Error(`Exness 行情 ZIP 无法读取 (${archive.url})：${error.message}`, { cause: error });
   } finally {

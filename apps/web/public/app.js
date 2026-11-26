@@ -28,7 +28,7 @@ const PANES = [
 const RES_COLORS = ['#58dec2', '#4cc9f0', '#f2bd5a', '#ca9cff', '#ff9f68', '#83b8ff', '#b78cff', '#3ed598', '#ff6b6b', '#e6c678'];
 
 const state = {
-  rows: [], view: { start: 0, count: 180 }, hoverLocal: null,
+  rows: [], view: { start: 0, count: 180 }, hoverLocal: null, hoverY: null,
   m5: '', h1: '', anchorTime: null,
   judgment: null, userJudgment: null, prompt: null, conclusion: null, specRecord: null, run: null,
   marks: [], resonanceMode: false, resonance: null,
@@ -56,7 +56,7 @@ function visibleRows() { return state.rows.slice(state.view.start, state.view.st
 function render() {
   if (!state.rows.length) return;
   const visible = visibleRows();
-  drawMain($('mainChart'), visible, OVERLAYS, { anchorTime: state.anchorTime, hoverIndex: state.hoverLocal, marks: state.marks });
+  drawMain($('mainChart'), visible, OVERLAYS, { anchorTime: state.anchorTime, hoverIndex: state.hoverLocal, hoverY: state.hoverY, marks: state.marks });
   for (const ref of state.paneRefs) {
     drawPane(ref.canvas, visible, ref.pane, { hoverIndex: state.hoverLocal });
     const key = ref.pane.lines?.[0]?.key ?? ref.pane.bars?.key;
@@ -327,7 +327,7 @@ function bind() {
   const chartArea = canvas.parentElement;
   const drag = { active: false, x: 0, start: 0, moved: false };
   let suppressClick = false;
-  const plotWidth = () => Math.max(1, canvas.getBoundingClientRect().width - 74);
+  const plotWidth = () => Math.max(1, canvas.getBoundingClientRect().width - 94);
   function panBy(bars) {
     if (!state.rows.length) return;
     const maxStart = Math.max(0, state.rows.length - state.view.count);
@@ -356,9 +356,10 @@ function bind() {
       return;
     }
     const local = indexFromEvent(canvas, e, visibleRows().length);
-    if (local !== state.hoverLocal) { state.hoverLocal = local; render(); }
+    const py = e.clientY - canvas.getBoundingClientRect().top;
+    if (local !== state.hoverLocal || Math.abs((state.hoverY ?? -1) - py) >= 1) { state.hoverLocal = local; state.hoverY = py; render(); }
   });
-  canvas.addEventListener('mouseleave', () => { state.hoverLocal = null; render(); });
+  canvas.addEventListener('mouseleave', () => { state.hoverLocal = null; state.hoverY = null; render(); });
   canvas.addEventListener('click', e => {
     if (suppressClick) { suppressClick = false; return; }
     if (!state.rows.length) return;

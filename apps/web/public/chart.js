@@ -1,4 +1,6 @@
-const PAD = { left: 10, right: 64, top: 10, bottom: 18 };
+const PAD = { left: 10, right: 84, top: 10, bottom: 18 };
+const PRICE_FMT = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pfmt = n => n == null || !Number.isFinite(n) ? '—' : PRICE_FMT.format(Number(n));
 
 function prep(canvas) {
   const rect = canvas.getBoundingClientRect();
@@ -16,24 +18,42 @@ function xf(W, count) {
   return { x: i => PAD.left + (i + 0.5) * step, step, plot };
 }
 function fmt(n, d = 2) { return n == null || !Number.isFinite(n) ? '—' : Number(n).toFixed(d); }
+function niceStep(raw) {
+  if (!(raw > 0) || !Number.isFinite(raw)) return 1;
+  const p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const n = raw / p;
+  const m = n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10;
+  return m * p;
+}
 
 export function drawMain(canvas, visible, overlays, opts = {}) {
   const { ctx, W, H } = prep(canvas);
   const { x, step } = xf(W, visible.length);
-  const { anchorTime = null, hoverIndex = null, marks = [] } = opts;
+  const { anchorTime = null, hoverIndex = null, hoverY = null, marks = [] } = opts;
   let min = Infinity, max = -Infinity;
   for (const r of visible) { min = Math.min(min, r.low); max = Math.max(max, r.high); }
   for (const o of overlays) for (const r of visible) { const v = r[o.key]; if (v != null && Number.isFinite(v)) { min = Math.min(min, v); max = Math.max(max, v); } }
   if (!Number.isFinite(min) || !Number.isFinite(max) || min === max) { min = (Number.isFinite(min) ? min : 0) - 1; max = (Number.isFinite(max) ? max : 0) + 1; }
+  const span = max - min;
+  // 上下留一点边距，价格刻度更清晰
+  const pad = span * 0.04;
+  min -= pad; max += pad;
   const top = PAD.top, bot = H - PAD.bottom, ph = bot - top;
   const y = v => top + (max - v) / (max - min) * ph;
+  const priceAtY = py => max - (py - top) / ph * (max - min);
+
   ctx.font = '10px ui-monospace, Consolas, monospace'; ctx.textBaseline = 'middle';
-  for (let g = 0; g <= 4; g++) {
-    const gy = top + ph * g / 4;
-    ctx.strokeStyle = '#1b2530'; ctx.beginPath(); ctx.moveTo(PAD.left, gy); ctx.lineTo(W - PAD.right, gy); ctx.stroke();
-    ctx.fillStyle = '#718090'; ctx.fillText(fmt(max - (max - min) * g / 4), W - PAD.right + 6, gy);
+  // 整刻度网格 + 清晰价格标签
+  const steps = Math.max(3, Math.round(ph / 46));
+  const stepVal = niceStep((max - min) / steps);
+  ctx.strokeStyle = '#1b2530'; ctx.lineWidth = 1;
+  for (let v = Math.ceil(min / stepVal) * stepVal; v <= max; v += stepVal) {
+    const gy = y(v);
+    ctx.beginPath(); ctx.moveTo(PAD.left, gy); ctx.lineTo(W - PAD.right, gy); ctx.stroke();
+    ctx.fillStyle = '#8b98a6'; ctx.textAlign = 'left'; ctx.fillText(pfmt(v), W - PAD.right + 6, gy);
   }
-  const bw = Math.max(1, Math.min(7, step * 0.62));
+
+  const bw = Math.max(1, Math.min(8, step * 0.62));
   visible.forEach((r, i) => {
     const up = r.close >= r.open; const color = up ? '#3ed598' : '#ff6b6b';
     ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 1;
@@ -46,6 +66,16 @@ export function drawMain(canvas, visible, overlays, opts = {}) {
     ctx.beginPath(); let active = false;
     visible.forEach((r, i) => { const v = r[o.key]; if (v == null || !Number.isFinite(v)) { active = false; return; } if (!active) { ctx.moveTo(x(i), y(v)); active = true; } else ctx.lineTo(x(i), y(v)); });
     ctx.stroke(); ctx.setLineDash([]);
+  }
+  // 最新价标签
+  const lastRow = visible[visible.length - 1];
+  if (lastRow) {
+    const ly = y(lastRow.close);
+    ctx.strokeStyle = 'rgba(88,222,194,.45)'; ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(PAD.left, ly); ctx.lineTo(W - PAD.right, ly); ctx.stroke(); ctx.setLineDash([]);
+    const label = pfmt(lastRow.close);
+    ctx.fillStyle = '#58dec2'; const w = ctx.measureText(label).width + 8;
+    ctx.fillRect(W - PAD.right + 2, ly - 8, w, 16);
+    ctx.fillStyle = '#0b1218'; ctx.fillText(label, W - PAD.right + 6, ly);
   }
   if (anchorTime != null) {
     const idx = visible.findIndex(r => r.time === anchorTime);
@@ -63,13 +93,24 @@ export function drawMain(canvas, visible, overlays, opts = {}) {
       ctx.font = '10px ui-monospace, Consolas, monospace';
     });
   }
+  // 十字线（竖直 + 水平）+ 顶部 OHLC 信息 + 右侧价位精确读数
   if (hoverIndex != null && hoverIndex >= 0 && hoverIndex < visible.length) {
     const r = visible[hoverIndex];
-    ctx.strokeStyle = '#5b6b7a'; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(x(hoverIndex), top); ctx.lineTo(x(hoverIndex), bot); ctx.stroke(); ctx.setLineDash([]);
-    const txt = `${new Date(r.time).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })}  O${fmt(r.open)} H${fmt(r.high)} L${fmt(r.low)} C${fmt(r.close)}`;
-    ctx.fillStyle = '#0b1218'; ctx.strokeStyle = '#223040'; ctx.fillRect(PAD.left, top, W - PAD.right - PAD.left, 16); ctx.strokeRect(PAD.left, top, W - PAD.right - PAD.left, 16);
-    ctx.fillStyle = '#cdd9e5'; ctx.fillText(txt, PAD.left + 6, top + 8);
+    ctx.strokeStyle = '#5b6b7a'; ctx.setLineDash([2, 3]); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x(hoverIndex), top); ctx.lineTo(x(hoverIndex), bot); ctx.stroke();
+    if (hoverY != null && hoverY >= top && hoverY <= bot) {
+      ctx.beginPath(); ctx.moveTo(PAD.left, hoverY); ctx.lineTo(W - PAD.right, hoverY); ctx.stroke(); ctx.setLineDash([]);
+      const pv = pfmt(priceAtY(hoverY)); const w = ctx.measureText(pv).width + 8;
+      ctx.fillStyle = '#33414f'; ctx.fillRect(W - PAD.right + 2, hoverY - 8, w, 16);
+      ctx.fillStyle = '#e6edf3'; ctx.fillText(pv, W - PAD.right + 6, hoverY);
+    }
+    ctx.setLineDash([]);
+    const chg = (r.close - r.open) / (r.open || 1) * 100;
+    const txt = `${new Date(r.time).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })}  O ${pfmt(r.open)}  H ${pfmt(r.high)}  L ${pfmt(r.low)}  C ${pfmt(r.close)}  (${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%)  V ${fmt(r.volume, 0)}`;
+    ctx.fillStyle = '#0b1218'; ctx.strokeStyle = '#223040'; ctx.fillRect(PAD.left, top - 1, W - PAD.right - PAD.left, 16); ctx.strokeRect(PAD.left, top - 1, W - PAD.right - PAD.left, 16);
+    ctx.fillStyle = '#cdd9e5'; ctx.fillText(txt, PAD.left + 6, top + 7);
   }
+  ctx.textAlign = 'left';
 }
 
 export function drawPane(canvas, visible, spec, opts = {}) {
